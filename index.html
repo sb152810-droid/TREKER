@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Мій Розумний Трекер Дня</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0f1220; --panel:#1a1f35; --panel2:#232a45; --accent:#5b8cff;
+    --accent2:#7cf3c0; --danger:#ff5c7a; --warn:#ffb84d; --text:#e6ebff;
+    --muted:#8a93b5; --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:linear-gradient(180deg,#0f1220 0%,#141a2e 100%);
+    color:var(--text);min-height:100vh;overflow-x:hidden;
+  }
+  .app{max-width:520px;margin:0 auto;padding:12px 14px 90px;}
+  h1{font-size:20px;margin:8px 0 4px;font-weight:700;}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:14px;}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);
+        padding:6px;border-radius:14px;overflow-x:auto;}
+  .tab{flex:1;min-width:fit-content;padding:9px 12px;border-radius:10px;border:none;
+       background:transparent;color:var(--muted);font-size:13px;font-weight:600;
+       cursor:pointer;transition:.2s;white-space:nowrap;}
+  .tab.active{background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(91,140,255,.4);}
+  .card{background:var(--panel);border-radius:var(--radius);padding:14px;margin-bottom:12px;
+        border:1px solid rgba(255,255,255,.05);}
+  .card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px;}
+  .row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);}
+  .row:last-child{border-bottom:none;}
+  .row .time{font-size:13px;color:var(--accent);font-weight:700;min-width:52px;}
+  .row .name{flex:1;font-size:14px;}
+  .row .badge{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--panel2);color:var(--muted);}
+  .row.important{background:linear-gradient(90deg,rgba(255,92,122,.15),transparent);
+                 border-radius:10px;padding-left:8px;margin-left:-8px;}
+  .row.important .name{color:var(--danger);font-weight:700;}
+  .row.done .name{text-decoration:line-through;opacity:.5;}
+  button.primary{background:var(--accent);color:#fff;border:none;padding:12px;border-radius:12px;
+                 font-weight:700;font-size:14px;width:100%;cursor:pointer;transition:.15s;}
+  button.primary:active{transform:scale(.97);}
+  button.ghost{background:var(--panel2);color:var(--text);border:1px solid rgba(255,255,255,.08);
+               padding:10px 12px;border-radius:10px;font-size:13px;cursor:pointer;}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid rgba(255,255,255,.08);
+                        color:var(--text);padding:10px 12px;border-radius:10px;font-size:14px;
+                        outline:none;margin-bottom:8px;font-family:inherit;}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+  label{display:block;font-size:12px;color:var(--muted);margin:6px 0 4px;}
+  .checkbox{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0;cursor:pointer;}
+  .checkbox input{width:auto;margin:0;}
+  .check-btn{width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);
+             background:transparent;cursor:pointer;display:flex;align-items:center;
+             justify-content:center;color:transparent;font-size:14px;transition:.15s;flex-shrink:0;}
+  .check-btn.done{background:var(--accent2);border-color:var(--accent2);color:#0f1220;}
+  .locked{opacity:.4;pointer-events:none;}
+  .lock-icon{font-size:16px;}
+  .hint{font-size:11px;color:var(--warn);margin-top:4px;}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;
+                 align-items:center;justify-content:center;z-index:1000;padding:16px;}
+  .modal-overlay.active{display:flex;}
+  .modal{background:var(--panel);border-radius:20px;padding:20px;max-width:480px;width:100%;
+         max-height:90vh;overflow-y:auto;border:1px solid rgba(255,255,255,.08);}
+  .modal h3{margin:0 0 12px;font-size:16px;}
+  .timer-big{font-size:42px;font-weight:800;text-align:center;color:var(--accent2);margin:12px 0;}
+  .timer-warn{color:var(--warn);}
+  .timer-danger{color:var(--danger);}
+  .game-frame{width:100%;height:60vh;border:none;border-radius:12px;background:#000;}
+  .game-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .game-bar .timer{flex:1;font-size:18px;font-weight:700;}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+         background:var(--panel2);padding:10px 18px;border-radius:20px;font-size:13px;
+         z-index:2000;opacity:0;transition:.3s;pointer-events:none;}
+  .toast.show{opacity:1;}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:20px;}
+  .eye-step{background:var(--panel2);border-radius:12px;padding:14px;text-align:center;
+            font-size:16px;font-weight:600;margin:10px 0;}
+  .stat-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;}
+  .stat-row .val{font-weight:700;color:var(--accent2);}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🧠 Мій Розумний Трекер</h1>
+  <div class="sub" id="dateLabel"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="today">📅 Сьогодні</button>
+    <button class="tab" data-tab="schedule">📚 Розклад</button>
+    <button class="tab" data-tab="tasks">📝 Завдання</button>
+    <button class="tab" data-tab="routine">⏰ Рутина</button>
+    <button class="tab" data-tab="games">🎮 Ігровий Сейф</button>
+  </div>
+
+  <!-- TODAY -->
+  <div id="tab-today" class="tab-content">
+    <div class="card">
+      <h2>📚 Розклад на сьогодні</h2>
+      <div id="todaySchedule"></div>
+    </div>
+    <div class="card">
+      <h2>👀 Гімнастика для очей</h2>
+      <div id="eyeGymList"></div>
+    </div>
+    <div class="card">
+      <h2>⏰ Рутина сьогодні</h2>
+      <div id="todayRoutine"></div>
+    </div>
+    <div class="card">
+      <h2>📝 Активні завдання</h2>
+      <div id="todayTasks"></div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div id="tab-schedule" class="tab-content" style="display:none">
+    <div class="card">
+      <h2>📚 Редагування розкладу</h2>
+      <div id="scheduleEditor"></div>
+      <button class="primary" id="saveScheduleBtn" style="margin-top:10px">💾 Зберегти розклад</button>
+    </div>
+  </div>
+
+  <!-- TASKS -->
+  <div id="tab-tasks" class="tab-content" style="display:none">
+    <div class="card">
+      <h2>➕ Додати завдання / тему</h2>
+      <label>Дата</label>
+      <input type="date" id="taskDate" />
+      <label>Предмет</label>
+      <select id="taskSubject"></select>
+      <label>Опис (ДЗ або тема)</label>
+      <textarea id="taskDesc" rows="2" placeholder="Наприклад: параграф 12, задачі 3-5"></textarea>
+      <label class="checkbox"><input type="checkbox" id="taskImportant" /> Контрольна / Важливо 🔥</label>
+      <button class="primary" id="addTaskBtn">Додати завдання</button>
+    </div>
+    <div class="card">
+      <h2>📋 Усі завдання</h2>
+      <div id="allTasks"></div>
+    </div>
+  </div>
+
+  <!-- ROUTINE -->
+  <div id="tab-routine" class="tab-content" style="display:none">
+    <div class="card">
+      <h2>⏰ Моя рутина</h2>
+      <div id="routineList"></div>
+    </div>
+    <div class="card">
+      <h2>➕ Додати пункт рутини</h2>
+      <label>Час</label>
+      <input type="time" id="routineTime" />
+      <label>Назва</label>
+      <input type="text" id="routineName" placeholder="Наприклад: Випити воду" />
+      <button class="primary" id="addRoutineBtn">Додати</button>
+    </div>
+  </div>
+
+  <!-- GAMES -->
+  <div id="tab-games" class="tab-content" style="display:none">
+    <div class="card">
+      <h2>🎮 Ігровий час сьогодні</h2>
+      <div id="gameStats"></div>
+    </div>
+    <div class="card">
+      <h2>🎯 Доступні ігри</h2>
+      <div id="gameList"></div>
+    </div>
+    <div class="card">
+      <h2>➕ Додати гру</h2>
+      <label>Назва гри</label>
+      <input type="text" id="gameName" placeholder="Наприклад: Snake" />
+      <label>URL-посилання</label>
+      <input type="url" id="gameUrl" placeholder="https://..." />
+      <button class="primary" id="addGameBtn">Додати гру</button>
+    </div>
+  </div>
+</div>
+
+<!-- EYE GYM MODAL -->
+<div class="modal-overlay" id="eyeGymModal">
+  <div class="modal">
+    <h3>👀 Гімнастика для очей (2 хв)</h3>
+    <div class="timer-big" id="eyeTimer">02:00</div>
+    <div class="eye-step" id="eyeStep">Приготуйся...</div>
+    <button class="primary" id="eyeStartBtn">▶ Почати</button>
+    <button class="ghost" id="eyeCloseBtn" style="width:100%;margin-top:8px">Закрити</button>
+  </div>
+</div>
+
+<!-- GAME MODAL -->
+<div class="modal-overlay" id="gameModal">
+  <div class="modal" style="padding:12px">
+    <div class="game-bar">
+      <div class="timer" id="gameTimer">00:00</div>
+      <button class="ghost" id="gamePauseBtn">⏸ Пауза</button>
+      <button class="ghost" id="gameExitBtn">✖ Вийти</button>
+    </div>
+    <div id="gameFrameWrap"></div>
+    <button class="ghost" id="externalBtn" style="width:100%;margin-top:8px">🌐 Відкрити в зовнішньому браузері</button>
+  </div>
+</div>
+
+<!-- TIME'S UP MODAL -->
+<div class="modal-overlay" id="timeUpModal">
+  <div class="modal" style="text-align:center">
+    <h3 style="font-size:22px">⏰ Час вийшов!</h3>
+    <p style="color:var(--muted)">Ігровий час вичерпано. Хвилини записано в таблицю.</p>
+    <button class="primary" id="timeUpCloseBtn">Закрити</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/*************************************************************
+ *  КОНФІГУРАЦІЯ
+ *************************************************************/
+const SCRIPT_URL = 'ВСТАВ_СЮДИ_URL_ВЕБ_ДОДАТКА_APPS_SCRIPT';
+
+/*************************************************************
+ *  ГЛОБАЛЬНИЙ СТАН
+ *************************************************************/
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const state = {
+  schedule: [],
+  tasks: [],
+  routine: [],
+  games: [],
+  log: [],
+  serverState: {},
+  currentTab: 'today'
+};
+
+/*************************************************************
+ *  УТИЛІТИ
+ *************************************************************/
+function haptic(type='light'){
+  try { tg?.HapticFeedback?.impactOccurred(type); } catch(e){}
+}
+function notify(text){
+  const t = document.getElementById('toast');
+  t.textContent = text; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function api(action, payload={}){
+  const body = { action, payload: JSON.stringify(payload) };
+  return fetch(SCRIPT_URL, {
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body: new URLSearchParams(body)
+  })
+  .then(r=>r.json())
+  .then(j=>{ if(!j.ok) throw new Error(j.error||'API error'); return j.data; });
+}
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function dayName(){
+  const days=['Нд','Пн','Вт','Ср','Чт','Пт','Сб'];
+  return days[new Date().getDay()];
+}
+function nowMin(){
+  const d=new Date(); return d.getHours()*60+d.getMinutes();
+}
+function toMin(hhmm){ const [h,m]=hhmm.split(':').map(Number); return h*60+m; }
+
+/*************************************************************
+ *  ЗАВАНТАЖЕННЯ ДАНИХ
+ *************************************************************/
+async function loadAll(){
+  try{
+    const data = await api('getAll');
+    state.schedule = data.schedule || [];
+    state.tasks = data.tasks || [];
+    state.routine = data.routine || [];
+    state.games = data.games || [];
+    state.log = data.log || [];
+    state.serverState = data.state || {};
+    renderAll();
+  }catch(e){
+    notify('Помилка завантаження: '+e.message);
+  }
+}
+
+/*************************************************************
+ *  РЕНДЕР
+ *************************************************************/
+function renderAll(){
+  document.getElementById('dateLabel').textContent =
+    new Date().toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'});
+
+  renderToday();
+  renderScheduleEditor();
+  renderTasks();
+  renderRoutine();
+  renderGames();
+  renderSubjectSelect();
+}
+
+function renderToday(){
+  const day = dayName();
+  const lessons = state.schedule
+    .filter(r => r['День']===day)
+    .sort((a,b)=>Number(a['Номер'])-Number(b['Номер']));
+  const el = document.getElementById('todaySchedule');
+  if(!lessons.length){ el.innerHTML='<div class="empty">Сьогодні уроків немає 🎉</div>'; }
+  else {
+    el.innerHTML = lessons.map(l=>{
+      const done = state.serverState[`lesson_${l['Номер']}_done`]==='true';
+      return `<div class="row ${done?'done':''}">
+        <div class="time">${l['Час']}</div>
+        <div class="name">${l['Номер']}. ${l['Предмет']}</div>
+        <button class="check-btn ${done?'done':''}" onclick="toggleLesson(${l['Номер']})">✓</button>
+      </div>`;
+    }).join('');
+  }
+
+  // Гімнастика
+  const eyeTimes=[
+    {t:'10:30', idx:'eye_gym_1', label:'після 2-го уроку'},
+    {t:'12:20', idx:'eye_gym_2', label:'після 4-го уроку'},
+    {t:'14:05', idx:'eye_gym_3', label:'після 6-го уроку'}
+  ];
+  document.getElementById('eyeGymList').innerHTML = eyeTimes.map(e=>{
+    const done = state.serverState[e.idx]==='true';
+    const passed = nowMin() >= toMin(e.t);
+    return `<div class="row ${done?'done':''}">
+      <div class="time">${e.t}</div>
+      <div class="name">${e.label}</div>
+      ${done?'<span class="badge">✅ Зроблено</span>':
+        `<button class="ghost" onclick="openEyeGym('${e.idx}')">${passed?'▶ Зробити':'🔒 Ще рано'}</button>`}
+    </div>`;
+  }).join('');
+
+  // Рутина
+  const routine = state.routine.filter(r=>r['Час']);
+  document.getElementById('todayRoutine').innerHTML = routine.length
+    ? routine.map(r=>{
+        const done = String(r['Виконано'])==='TRUE';
+        return `<div class="row ${done?'done':''}">
+          <div class="time">${r['Час']}</div>
+          <div class="name">${r['Назва']}</div>
+          <button class="check-btn ${done?'done':''}" onclick="toggleRoutine('${r['id']}',${!done})">✓</button>
+        </div>`;
+      }).join('')
+    : '<div class="empty">Немає пунктів рутини</div>';
+
+  // Активні завдання
+  const today = todayStr();
+  const active = state.tasks.filter(t => String(t['Виконано'])!=='TRUE');
+  document.getElementById('todayTasks').innerHTML = active.length
+    ? active.map(t=>{
+        const imp = String(t['Контрольна'])==='TRUE';
+        const isToday = t['Дата']===today;
+        return `<div class="row ${imp?'important':''}">
+          <div class="time" style="min-width:70px;font-size:11px">${t['Дата']}</div>
+          <div class="name">${t['Предмет']}: ${t['Опис']}</div>
+          <button class="check-btn" onclick="toggleTask('${t['id']}',true)">✓</button>
+        </div>`;
+      }).join('')
+    : '<div class="empty">Усі завдання виконано 🎉</div>';
+}
+
+function renderScheduleEditor(){
+  const days=['Пн','Вт','Ср','Чт','Пт'];
+  const el = document.getElementById('scheduleEditor');
+  let html='';
+  days.forEach(d=>{
+    const lessons = state.schedule.filter(r=>r['День']===d)
+      .sort((a,b)=>Number(a['Номер'])-Number(b['Номер']));
+    html += `<h3 style="font-size:13px;color:var(--accent);margin:12px 0 6px">${d}</h3>`;
+    for(let i=1;i<=7;i++){
+      const l = lessons.find(x=>Number(x['Номер'])===i);
+      html += `<div style="display:flex;gap:6px;margin-bottom:6px">
+        <span style="width:22px;font-size:12px;color:var(--muted);padding-top:10px">${i}</span>
+        <input type="time" value="${l?l['Час']:''}" data-day="${d}" data-num="${i}" data-field="time" style="width:100px"/>
+        <input type="text" value="${l?l['Предмет']:''}" data-day="${d}" data-num="${i}" data-field="subj" placeholder="Предмет" style="flex:1"/>
+      </div>`;
+    }
+  });
+  el.innerHTML = html;
+}
+
+function renderTasks(){
+  const el = document.getElementById('allTasks');
+  if(!state.tasks.length){ el.innerHTML='<div class="empty">Немає завдань</div>'; return; }
+  const sorted = [...state.tasks].sort((a,b)=>(a['Дата']||'').localeCompare(b['Дата']||''));
+  el.innerHTML = sorted.map(t=>{
+    const done = String(t['Виконано'])==='TRUE';
+    const imp = String(t['Контрольна'])==='TRUE';
+    return `<div class="row ${imp?'important':''} ${done?'done':''}">
+      <div class="time" style="min-width:75px;font-size:11px">${t['Дата']}</div>
+      <div class="name">${t['Предмет']}: ${t['Опис']}</div>
+      <button class="check-btn ${done?'done':''}" onclick="toggleTask('${t['id']}',${!done})">✓</button>
+      <button class="ghost" style="padding:4px 8px;font-size:11px" onclick="deleteTask('${t['id']}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderRoutine(){
+  const el = document.getElementById('routineList');
+  if(!state.routine.length){ el.innerHTML='<div class="empty">Немає рутини</div>'; return; }
+  el.innerHTML = state.routine.map(r=>{
+    const done = String(r['Виконано'])==='TRUE';
+    return `<div class="row ${done?'done':''}">
+      <div class="time">${r['Час']||'—'}</div>
+      <div class="name">${r['Назва']}</div>
+      <button class="check-btn ${done?'done':''}" onclick="toggleRoutine('${r['id']}',${!done})">✓</button>
+      <button class="ghost" style="padding:4px 8px;font-size:11px" onclick="deleteRoutine('${r['id']}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderSubjectSelect(){
+  const sel = document.getElementById('taskSubject');
+  const subs = [...new Set(state.schedule.map(r=>r['Предмет']).filter(Boolean))];
+  sel.innerHTML = subs.map(s=>`<option>${s}</option>`).join('');
+}
+
+function renderGames(){
+  // статистика
+  const today = todayStr();
+  const logRow = state.log.find(l=>String(l['Дата'])===today) || {Витрачено_обід:0,Витрачено_вечір:0,Штраф:0};
+  const lunchUsed = Number(logRow['Витрачено_обід'])||0;
+  const eveUsed = Number(logRow['Витрачено_вечір'])||0;
+  const penalty = Number(logRow['Штраф'])||0;
+
+  document.getElementById('gameStats').innerHTML = `
+    <div class="stat-row"><span>Обід (ліміт 10 хв)</span><span class="val">${lunchUsed} / 10 хв</span></div>
+    <div class="stat-row"><span>Вечір (ліміт 20 хв)</span><span class="val">${eveUsed} / ${Math.max(0,20-penalty)} хв</span></div>
+    <div class="stat-row"><span>Штраф сьогодні</span><span class="val" style="color:var(--danger)">-${penalty} хв</span></div>
+  `;
+
+  // умови розблокування
+  const eye4done = state.serverState['eye_gym_2']==='true';
+  const after4 = nowMin() >= toMin('11:40');
+  const lunchUnlocked = after4 && eye4done;
+
+  const todayTasks = state.tasks.filter(t=>t['Дата']===today && String(t['Виконано'])!=='TRUE');
+  const allHomeworkDone = todayTasks.length===0;
+  const eveningRoutine = state.routine.filter(r=>r['Тип']==='evening');
+  const eveningDone = eveningRoutine.length>0 && eveningRoutine.every(r=>String(r['Виконано'])==='TRUE');
+  const eveningUnlocked = allHomeworkDone && eveningDone;
+
+  const el = document.getElementById('gameList');
+  if(!state.games.length){ el.innerHTML='<div class="empty">Додай гру нижче</div>'; return; }
+
+  el.innerHTML = state.games.map(g=>{
+    const lunchBlocked = !lunchUnlocked || lunchUsed>=10;
+    const eveningBlocked = !eveningUnlocked || eveUsed>=(20-penalty);
+    let reason = '';
+    if(lunchBlocked && eveningBlocked){
+      if(!after4) reason='Ще не було 4-го уроку';
+      else if(!eye4done) reason='Зроби гімнастику для очей';
+      else if(!allHomeworkDone) reason='Зроби всі ДЗ';
+      else if(!eveningDone) reason='Виконай вечірню рутину';
+      else reason='Ігровий час вичерпано';
+    }
+    return `<div class="row">
+      <div class="name">${g['Назва']}</div>
+      ${(lunchBlocked && eveningBlocked)
+        ? `<span class="lock-icon" title="${reason}">🔒</span>
+           <span class="hint">${reason}</span>`
+        : `<button class="ghost" onclick="startGame('${g['id']}','${lunchBlocked?'evening':'lunch'}')">▶ Грати</button>
+           <button class="ghost" style="padding:4px 8px;font-size:11px" onclick="deleteGame('${g['id']}')">✕</button>`}
+    </div>`;
+  }).join('');
+}
+
+/*************************************************************
+ *  ДІЇ
+ *************************************************************/
+async function toggleLesson(num){
+  haptic();
+  const key = `lesson_${num}_done`;
+  const cur = state.serverState[key]==='true';
+  await api('setState', {key, value: cur?'false':'true'});
+  state.serverState[key] = cur?'false':'true';
+  renderToday();
+}
+
+async function toggleTask(id, done){
+  haptic();
+  await api('toggleTask', {id, done});
+  const t = state.tasks.find(x=>x['id']===id);
+  if(t) t['Виконано'] = done?'TRUE':'FALSE';
+  renderTasks(); renderToday();
+}
+
+async function deleteTask(id){
+  if(!confirm('Видалити завдання?')) return;
+  await api('deleteTask', {id});
+  state.tasks = state.tasks.filter(t=>t['id']!==id);
+  renderTasks(); renderToday();
+}
+
+document.getElementById('addTaskBtn').onclick = async ()=>{
+  const date = document.getElementById('taskDate').value || todayStr();
+  const subject = document.getElementById('taskSubject').value;
+  const description = document.getElementById('taskDesc').value.trim();
+  const important = document.getElementById('taskImportant').checked;
+  if(!description){ notify('Впиши опис'); return; }
+  haptic('medium');
+  const res = await api('addTask', {date, subject, description, important});
+  state.tasks.push({id:res.id, 'Дата':date, 'Предмет':subject, 'Опис':description,
+                    'Контрольна':important?'TRUE':'FALSE', 'Виконано':'FALSE'});
+  document.getElementById('taskDesc').value='';
+  document.getElementById('taskImportant').checked=false;
+  renderTasks(); renderToday();
+  notify('Завдання додано ✅');
+};
+
+async function toggleRoutine(id, done){
+  haptic();
+  await api('toggleRoutine', {id, done});
+  const r = state.routine.find(x=>x['id']===id);
+  if(r) r['Виконано'] = done?'TRUE':'FALSE';
+  renderRoutine(); renderToday(); renderGames();
+}
+
+async function deleteRoutine(id){
+  if(!confirm('Видалити пункт рутини?')) return;
+  await api('deleteRoutine', {id});
+  state.routine = state.routine.filter(r=>r['id']!==id);
+  renderRoutine(); renderToday();
+}
+
+document.getElementById('addRoutineBtn').onclick = async ()=>{
+  const time = document.getElementById('routineTime').value;
+  const name = document.getElementById('routineName').value.trim();
+  if(!time || !name){ notify('Заповни час і назву'); return; }
+  haptic('medium');
+  const res = await api('addRoutine', {time, name, type:'custom'});
+  state.routine.push({id:res.id, 'Час':time, 'Назва':name, 'Тип':'custom', 'Виконано':'FALSE'});
+  document.getElementById('routineTime').value='';
+  document.getElementById('routineName').value='';
+  renderRoutine(); renderToday();
+  notify('Пункт додано ✅');
+};
+
+document.getElementById('saveScheduleBtn').onclick = async ()=>{
+  const inputs = document.querySelectorAll('#scheduleEditor input');
+  const map = {};
+  inputs.forEach(inp=>{
+    const key = inp.dataset.day+'_'+inp.dataset.num;
+    if(!map[key]) map[key]={day:inp.dataset.day,num:inp.dataset.num,time:'',subj:''};
+    if(inp.dataset.field==='time') map[key].time=inp.value;
+    if(inp.dataset.field==='subj') map[key].subj=inp.value;
+  });
+  const rows = Object.values(map)
+    .filter(x=>x.time && x.subj)
+    .map(x=>[x.day, Number(x.num), x.time, x.subj]);
+  haptic('medium');
+  await api('updateSchedule', {rows});
+  notify('Розклад збережено ✅');
+  await loadAll();
+};
+
+document.getElementById('addGameBtn').onclick = async ()=>{
+  const name = document.getElementById('gameName').value.trim();
+  const url = document.getElementById('gameUrl').value.trim();
+  if(!name || !url){ notify('Заповни назву і URL'); return; }
+  haptic('medium');
+  const res = await api('addGame', {name, url});
+  state.games.push({id:res.id, 'Назва':name, 'URL':url});
+  document.getElementById('gameName').value='';
+  document.getElementById('gameUrl').value='';
+  renderGames();
+  notify('Гру додано 🎮');
+};
+
+async function deleteGame(id){
+  if(!confirm('Видалити гру?')) return;
+  await api('deleteGame', {id});
+  state.games = state.games.filter(g=>g['id']!==id);
+  renderGames();
+}
+
+/*************************************************************
+ *  ГІМНАСТИКА ДЛЯ ОЧЕЙ
+ *************************************************************/
+let eyeInterval = null;
+let eyeSeconds = 120;
+let currentEyeIdx = null;
+
+const eyeSteps = [
+  {t:0,  text:'Швидко кліпай очима 15 секунд 👁️'},
+  {t:15, text:'Подивись вгору, потім вниз. Повтори 5 разів ↕️'},
+  {t:35, text:'Обведи очима коло за годинниковою стрілкою 🔄'},
+  {t:55, text:'Тепер проти годинникової стрілки 🔄'},
+  {t:75, text:'Подивись у вікно на дальній об\'єкт 20 секунд 🌳'},
+  {t:95, text:'Заплющ очі і розслабся 25 секунд 😌'}
+];
+
+function openEyeGym(idx){
+  const passed = nowMin() >= toMin(idx==='eye_gym_1'?'10:30':idx==='eye_gym_2'?'12:20':'14:05');
+  if(!passed){ notify('Ще рано робити цю гімнастику'); return; }
+  currentEyeIdx = idx;
+  eyeSeconds = 120;
+  document.getElementById('eyeTimer').textContent = '02:00';
+  document.getElementById('eyeTimer').className = 'timer-big';
+  document.getElementById('eyeStep').textContent = 'Натисни «Почати»';
+  document.getElementById('eyeStartBtn').style.display='block';
+  document.getElementById('eyeGymModal').classList.add('active');
+}
+
+document.getElementById('eyeCloseBtn').onclick = ()=>{
+  clearInterval(eyeInterval); eyeInterval=null;
+  document.getElementById('eyeGymModal').classList.remove('active');
+};
+
+document.getElementById('eyeStartBtn').onclick = ()=>{
+  document.getElementById('eyeStartBtn').style.display='none';
+  haptic('medium');
+  eyeInterval = setInterval(async ()=>{
+    eyeSeconds--;
+    const m = Math.floor(eyeSeconds/60), s = eyeSeconds%60;
+    document.getElementById('eyeTimer').textContent =
+      String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    const elapsed = 120-eyeSeconds;
+    const step = eyeSteps.slice().reverse().find(st=>elapsed>=st.t);
+    if(step) document.getElementById('eyeStep').textContent = step.text;
+    if(eyeSeconds<=0){
+      clearInterval(eyeInterval); eyeInterval=null;
+      haptic('heavy');
+      document.getElementById('eyeStep').textContent = '✅ Готово! Очі відпочили';
+      await api('markEyeGym', {index: currentEyeIdx});
+      state.serverState[currentEyeIdx] = 'true';
+      setTimeout(()=>{
+        document.getElementById('eyeGymModal').classList.remove('active');
+        renderToday(); renderGames();
+      }, 1500);
+    }
+  }, 1000);
+};
+
+/*************************************************************
+ *  ІГРОВИЙ БРАУЗЕР + ТАЙМЕР
+ *************************************************************/
+let gameInterval = null;
+let gameSecondsLeft = 0;
+let gamePaused = false;
+let gameSession = null;
+let gameStartTime = 0;
+let gameElapsed = 0;
+let gameUrlCurrent = '';
+
+function startGame(gameId, session){
+  const g = state.games.find(x=>x['id']===gameId);
+  if(!g) return;
+  const today = todayStr();
+  const logRow = state.log.find(l=>String(l['Дата'])===today) || {};
+  const penalty = Number(logRow['Штраф'])||0;
+
+  if(session==='lunch'){
+    const used = Number(logRow['Витрачено_обід'])||0;
+    if(used>=10){ notify('Обідній ліміт вичерпано'); return; }
+    gameSecondsLeft = (10-used)*60;
+  } else {
+    const used = Number(logRow['Витрачено_вечір'])||0;
+    const max = 20-penalty;
+    if(used>=max){ notify('Вечірній ліміт вичерпано'); return; }
+    gameSecondsLeft = (max-used)*60;
+  }
+
+  gameSession = session;
+  gameElapsed = 0;
+  gamePaused = false;
+  gameUrlCurrent = g['URL'];
+  haptic('medium');
+
+  // вставляємо iframe
+  const wrap = document.getElementById('gameFrameWrap');
+  wrap.innerHTML = `<iframe class="game-frame" src="${g['URL']}" allow="autoplay; fullscreen; gamepad"></iframe>`;
+
+  document.getElementById('gameModal').classList.add('active');
+  document.getElementById('gamePauseBtn').textContent = '⏸ Пауза';
+  document.getElementById('gamePauseBtn').style.display='block';
+  updateGameTimer();
+  gameStartTime = Date.now();
+
+  gameInterval = setInterval(tickGame, 1000);
+}
+
+function tickGame(){
+  if(gamePaused) return;
+  gameSecondsLeft--;
+  gameElapsed++;
+  updateGameTimer();
+  const timerEl = document.getElementById('gameTimer');
+
+  // звук за 2 хвилини до кінця
+  if(gameSecondsLeft === 120){
+    timerEl.className = 'timer timer-warn';
+    playBeep();
+  }
+  if(gameSecondsLeft <= 30){
+    timerEl.className = 'timer timer-danger';
+  }
+  if(gameSecondsLeft <= 0){
+    endGameSession(true);
+  }
+}
+
+function updateGameTimer(){
+  const m = Math.floor(gameSecondsLeft/60), s = gameSecondsLeft%60;
+  document.getElementById('gameTimer').textContent =
+    String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+
+function playBeep(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.6);
+    osc.start(); osc.stop(ctx.currentTime+0.6);
+    // повторний сигнал
+    setTimeout(()=>{
+      const osc2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      osc2.connect(g2); g2.connect(ctx.destination);
+      osc2.frequency.value = 660;
+      g2.gain.setValueAtTime(0.3, ctx.currentTime);
+      g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.6);
+      osc2.start(); osc2.stop(ctx.currentTime+0.6);
+    }, 400);
+  }catch(e){}
+}
+
+document.getElementById('gamePauseBtn').onclick = ()=>{
+  gamePaused = !gamePaused;
+  document.getElementById('gamePauseBtn').textContent = gamePaused?'▶ Продовжити':'⏸ Пауза';
+  haptic();
+};
+
+document.getElementById('gameExitBtn').onclick = ()=>{
+  endGameSession(false);
+};
+
+document.getElementById('externalBtn').onclick = ()=>{
+  if(gameUrlCurrent) window.open(gameUrlCurrent,'_blank');
+};
+
+async function endGameSession(timeUp){
+  clearInterval(gameInterval); gameInterval=null;
+
+  // видаляємо iframe
+  document.getElementById('gameFrameWrap').innerHTML = '';
+  document.getElementById('gameModal').classList.remove('active');
+
+  // записуємо хвилини
+  if(gameElapsed > 0){
+    const minutes = Math.round(gameElapsed/60 * 100) / 100;
+    if(minutes >= 0.1){
+      await api('logGameTime', {session: gameSession, minutes});
+      // оновимо локальний лог
+      const today = todayStr();
+      let row = state.log.find(l=>String(l['Дата'])===today);
+      if(!row){
+        row = {'Дата':today, 'Витрачено_обід':0, 'Витрачено_вечір':0, 'Штраф':0};
+        state.log.push(row);
+      }
+      if(gameSession==='lunch') row['Витрачено_обід'] = Number(row['Витрачено_обід']||0)+minutes;
+      else row['Витрачено_вечір'] = Number(row['Витрачено_вечір']||0)+minutes;
+    }
+  }
+
+  if(timeUp){
+    haptic('heavy');
+    document.getElementById('timeUpModal').classList.add('active');
+  }
+  renderGames();
+}
+
+document.getElementById('timeUpCloseBtn').onclick = ()=>{
+  document.getElementById('timeUpModal').classList.remove('active');
+};
+
+/*************************************************************
+ *  ВКЛАДКИ
+ *************************************************************/
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick = ()=>{
+    haptic();
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(c=>c.style.display='none');
+    document.getElementById('tab-'+tab.dataset.tab).style.display='block';
+    state.currentTab = tab.dataset.tab;
+    if(tab.dataset.tab==='games') renderGames();
+    if(tab.dataset.tab==='schedule') renderScheduleEditor();
+  };
+});
+
+/*************************************************************
+ *  СТАРТ
+ *************************************************************/
+document.getElementById('taskDate').value = todayStr();
+loadAll();
+// Оновлюємо дані кожні 30 сек, щоб бачити зміни з таблиці
+setInterval(loadAll, 30000);
+
+// Блокуємо закриття під час гри без попередження
+window.addEventListener('beforeunload', e=>{
+  if(gameInterval){ e.preventDefault(); e.returnValue=''; }
+});
+</script>
+</body>
+</html>
